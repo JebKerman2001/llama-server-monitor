@@ -79,7 +79,20 @@ fn parse_param_billions_from_id(model_id: &str) -> Option<f64> {
     None
 }
 
+pub fn has_embed_or_rerank(args: &[String]) -> bool {
+    args.iter().any(|arg| {
+        matches!(
+            arg.trim(),
+            "--embedding" | "--embeddings" | "--rerank" | "--reranking"
+        )
+    })
+}
+
 pub fn classify_model_tier(model_id: &str, n_params_b: f64, args: &[String]) -> &'static str {
+    let lower_id = model_id.to_ascii_lowercase();
+    if has_embed_or_rerank(args) || lower_id.contains("embed") || lower_id.contains("rerank") {
+        return "ollama_util";
+    }
     if has_ngl_zero(args) {
         return "ollama_ram";
     }
@@ -396,6 +409,18 @@ mod tests {
 
     #[test]
     fn classify_model_tiers() {
+        assert_eq!(
+            classify_model_tier("embed-gemma", 0.0, &["--embeddings".into()]),
+            "ollama_util"
+        );
+        assert_eq!(
+            classify_model_tier("rerank-bge", 0.0, &["--reranking".into()]),
+            "ollama_util"
+        );
+        assert_eq!(
+            classify_model_tier("embed-custom", 0.3, &["-ngl".into(), "0".into()]),
+            "ollama_util"
+        );
         assert_eq!(
             classify_model_tier("qwen3.5-9b", 9.0, &["-ngl".into(), "0".into()]),
             "ollama_ram"
