@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use crate::{classify_model_tier, LlamaServerConfig, MonitorState};
+use crate::{classify_model_tier, classify_model_tier_with_meta, LlamaServerConfig, MonitorState};
 
 #[test]
 fn classify_model_tiers() {
@@ -14,6 +14,18 @@ fn classify_model_tiers() {
     );
     assert_eq!(
         classify_model_tier("embed-custom", 0.3, &["-ngl".into(), "0".into()]),
+        "ollama_util"
+    );
+    assert_eq!(
+        classify_model_tier("kev-4b", 4.2, &["--tags".into(), "decision".into()]),
+        "ollama_util"
+    );
+    assert_eq!(
+        classify_model_tier_with_meta("kev-4b", 4.2, &[], &["decision".into()], &[]),
+        "ollama_util"
+    );
+    assert_eq!(
+        classify_model_tier_with_meta("custom-sys", 4.0, &[], &[], &["decisions".into()]),
         "ollama_util"
     );
     assert_eq!(
@@ -66,4 +78,13 @@ fn adaptive_polling_and_slot_lifecycle() {
     });
     assert_eq!(out5.wait_sec, 0.5);
     assert!(out5.snapshot.is_empty());
+
+    let decision_json = r#"{"data":[{"id":"kev-4b","tags":["decision"],"architecture":{"output_modalities":["decisions"]},"status":{"value":"loaded"},"meta":{"n_params":4207062528.0}}]}"#;
+    let out6 = st.apply_poll(t0 + Duration::from_secs(21), Some(decision_json), |_| {
+        Some((200, r#"[{"id":0,"is_processing":true}]"#.to_string()))
+    });
+    assert_eq!(
+        out6.snapshot.get("llama:kev-4b:0").map(String::as_str),
+        Some("ollama_util")
+    );
 }

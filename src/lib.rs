@@ -3,7 +3,10 @@ mod state;
 #[cfg(test)]
 mod tests;
 
-pub use classify::{classify_model_tier, has_embed_or_rerank, has_ngl_zero};
+pub use classify::{
+    classify_model_tier, classify_model_tier_with_meta, has_decision_flag, has_embed_or_rerank,
+    has_ngl_zero, is_decision_model,
+};
 pub use state::{poll_once_http, LlamaServerConfig, MonitorState, PollOutcome};
 
 use std::collections::BTreeMap;

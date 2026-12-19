@@ -57,9 +57,49 @@ pub fn has_embed_or_rerank(args: &[String]) -> bool {
     })
 }
 
+pub fn has_decision_flag(args: &[String]) -> bool {
+    let is_decision_val = |val: &str| {
+        val.split(',').any(|tok| {
+            matches!(tok.trim().to_ascii_lowercase().as_str(), "decision" | "systemone")
+        })
+    };
+    let mut i = 0;
+    while i < args.len() {
+        let arg = args[i].trim();
+        if arg == "--tags" && i + 1 < args.len() {
+            if is_decision_val(&args[i + 1]) {
+                return true;
+            }
+            i += 2;
+            continue;
+        }
+        if let Some(val) = arg.strip_prefix("--tags=") {
+            if is_decision_val(val) {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+pub fn is_decision_model(tags: &[String], output_modalities: &[String], args: &[String]) -> bool {
+    let tag_match = tags.iter().any(|t| {
+        matches!(t.trim().to_ascii_lowercase().as_str(), "decision" | "systemone")
+    });
+    let mod_match = output_modalities.iter().any(|m| {
+        matches!(m.trim().to_ascii_lowercase().as_str(), "decisions" | "decision")
+    });
+    tag_match || mod_match || has_decision_flag(args)
+}
+
 pub fn classify_model_tier(model_id: &str, n_params_b: f64, args: &[String]) -> &'static str {
     let lower_id = model_id.to_ascii_lowercase();
-    if has_embed_or_rerank(args) || lower_id.contains("embed") || lower_id.contains("rerank") {
+    if has_embed_or_rerank(args)
+        || has_decision_flag(args)
+        || lower_id.contains("embed")
+        || lower_id.contains("rerank")
+    {
         return "ollama_util";
     }
     if has_ngl_zero(args) {
@@ -77,4 +117,17 @@ pub fn classify_model_tier(model_id: &str, n_params_b: f64, args: &[String]) -> 
         }
     }
     "ollama_fast"
+}
+
+pub fn classify_model_tier_with_meta(
+    model_id: &str,
+    n_params_b: f64,
+    args: &[String],
+    tags: &[String],
+    output_modalities: &[String],
+) -> &'static str {
+    if is_decision_model(tags, output_modalities, args) {
+        return "ollama_util";
+    }
+    classify_model_tier(model_id, n_params_b, args)
 }

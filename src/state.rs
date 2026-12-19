@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
-use crate::classify::classify_model_tier;
+use crate::classify::classify_model_tier_with_meta;
 
 #[derive(Debug, Clone)]
 pub struct LlamaServerConfig {
@@ -38,8 +38,17 @@ struct ModelsResponse {
 struct ModelEntry {
     #[serde(default)]
     id: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    architecture: Option<ModelArchitecture>,
     status: Option<ModelStatus>,
     meta: Option<ModelMeta>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ModelArchitecture {
+    #[serde(default)]
+    output_modalities: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -139,7 +148,17 @@ impl MonitorState {
                     None => (String::new(), Vec::new()),
                 };
                 let n_params_b = entry.meta.and_then(|m| m.n_params).unwrap_or(0.0) / 1e9;
-                let tier = classify_model_tier(&model_id, n_params_b, &args);
+                let output_modalities = entry
+                    .architecture
+                    .map(|a| a.output_modalities)
+                    .unwrap_or_default();
+                let tier = classify_model_tier_with_meta(
+                    &model_id,
+                    n_params_b,
+                    &args,
+                    &entry.tags,
+                    &output_modalities,
+                );
 
                 if status_val == "loading" {
                     active_model_ids.insert(model_id.clone());
